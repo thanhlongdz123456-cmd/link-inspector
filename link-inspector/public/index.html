@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Link Inspector</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#131c31;--muted:#9eabc4;--line:#263653;--blue:#6ea8fe}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172b4d 0,#0b1020 55%);font:16px system-ui;color:#eef4ff;min-height:100vh;display:grid;place-items:center;padding:24px}
+main{width:min(680px,100%)}.brand{display:flex;align-items:center;gap:12px;margin-bottom:30px}.logo{width:44px;height:44px;border-radius:14px;background:#2459a6;display:grid;place-items:center;font-size:23px}
+h1{font-size:clamp(28px,6vw,42px);margin:0 0 8px}.sub{color:var(--muted);line-height:1.6;margin:0 0 24px}
+.panel{background:#131c31eF;border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 24px 80px #0005}
+label{display:block;font-size:14px;color:#c5d3ea;margin-bottom:9px}input{width:100%;padding:16px;border:1px solid #344767;border-radius:12px;background:#0c1426;color:white;font:inherit;outline:none}input:focus{border-color:var(--blue)}
+button{margin-top:13px;width:100%;padding:15px;border:0;border-radius:12px;background:#3979df;color:white;font-weight:700;font-size:16px;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
+.note{font-size:13px;color:var(--muted);line-height:1.55;margin-top:16px}.result{display:none;margin-top:20px;padding:16px;border:1px solid var(--line);border-radius:14px;background:#0c1426;overflow-wrap:anywhere}.result.show{display:block}.result h2{font-size:16px;margin:0 0 12px}.final{color:#9bc2ff;font-weight:650}.step{font-size:13px;color:var(--muted);padding:8px 0;border-top:1px solid #24334c}.error{color:#ffb4b4}.copy{background:#263d60;margin-top:10px}.pill{display:inline-block;border:1px solid #345078;color:#b9d5ff;border-radius:20px;padding:4px 9px;font-size:12px;margin-bottom:15px}
+</style>
+</head>
+<body><main>
+<div class="brand"><div class="logo">↗</div><div><strong>LINK INSPECTOR</strong><div style="color:#9eabc4;font-size:12px">Kiểm tra chuyển hướng URL</div></div></div>
+<div class="pill">Công cụ kiểm tra link</div>
+<h1>Tìm đường dẫn đích.</h1>
+<p class="sub">Dán một URL để kiểm tra các lần chuyển hướng HTTP thông thường và xem địa chỉ cuối cùng mà máy chủ trả về.</p>
+<section class="panel">
+<label for="url">Đường dẫn cần kiểm tra</label>
+<input id="url" type="url" placeholder="https://example.com/short-link" autocomplete="url">
+<button id="go">Kiểm tra đường dẫn</button>
+<div id="result" class="result" aria-live="polite"></div>
+<p class="note">Công cụ chỉ theo dõi chuyển hướng HTTP tiêu chuẩn. Không vượt CAPTCHA, đăng nhập, xác minh con người, quảng cáo bắt buộc hoặc nhiệm vụ của chủ website. Không nhập link riêng tư hay chứa mã truy cập cá nhân.</p>
+</section>
+</main>
+<script>
+const input=document.querySelector("#url"),button=document.querySelector("#go"),box=document.querySelector("#result");
+function safeUrl(s){try{const u=new URL(s);return ["http:","https:"].includes(u.protocol)&&!u.username&&!u.password}catch{return false}}
+button.addEventListener("click",async()=>{
+ const value=input.value.trim();box.className="result show";box.textContent="";
+ if(!safeUrl(value)){box.innerHTML='<div class="error">Vui lòng nhập URL http:// hoặc https:// hợp lệ.</div>';return}
+ button.disabled=true;button.textContent="Đang kiểm tra…";
+ try{
+  const r=await fetch("/api/resolve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:value})});
+  const data=await r.json();if(!r.ok)throw new Error(data.error||"Không thể kiểm tra link.");
+  const title=document.createElement("h2");title.textContent="Đường dẫn đích";box.append(title);
+  const final=document.createElement("div");final.className="final";final.textContent=data.finalUrl;box.append(final);
+  const copy=document.createElement("button");copy.className="copy";copy.textContent="Sao chép link đích";copy.onclick=async()=>{await navigator.clipboard.writeText(data.finalUrl);copy.textContent="Đã sao chép";};box.append(copy);
+  const history=document.createElement("div");history.style.marginTop="14px";
+  data.chain.forEach((s,i)=>{const row=document.createElement("div");row.className="step";row.textContent=`${i+1}. HTTP ${s.status} — ${s.url}`;history.append(row)});box.append(history);
+  const note=document.createElement("p");note.className="note";note.textContent=data.note;box.append(note);
+ }catch(e){const err=document.createElement("div");err.className="error";err.textContent=e.message;box.append(err)}
+ finally{button.disabled=false;button.textContent="Kiểm tra đường dẫn"}
+});
+input.addEventListener("keydown",e=>{if(e.key==="Enter")button.click()});
+</script></body></html>
